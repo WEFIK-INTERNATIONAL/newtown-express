@@ -21,8 +21,32 @@ Sentry.init({
     }),
   ],
 
+  // Ignore benign browser-level IndexedDB eviction errors that occur when WebKit (Safari/iOS)
+  // terminates local storage during backgrounding, memory pressure, or page navigation.
+  ignoreErrors: [
+    "Database deleted by request of the user",
+    "UnknownError: Database deleted by request of the user",
+    /Database deleted by request of the user/i,
+    /The user denied permission to access the database/i,
+    /quota exceeded/i,
+  ],
+
   // Privacy & PII Sanitizer: Do NOT log payment proofs or plain emails
-  beforeSend(event) {
+  beforeSend(event, hint) {
+    // Drop benign browser-level IndexedDB eviction exceptions
+    const originalErr = hint?.originalException;
+    const rawMsg = (
+      (typeof originalErr === "string" ? originalErr : (originalErr as Error)?.message || "") +
+      " " +
+      (event.exception?.values?.map((v) => `${v.type} ${v.value}`).join(" ") || "")
+    ).toLowerCase();
+
+    if (
+      rawMsg.includes("database deleted by request of the user") ||
+      rawMsg.includes("the user denied permission to access the database")
+    ) {
+      return null;
+    }
     if (event.user && event.user.email) {
       const parts = event.user.email.split("@");
       const name = parts[0] || "";

@@ -1,5 +1,12 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, setPersistence, browserLocalPersistence, type Auth } from 'firebase/auth';
+import {
+  getAuth,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
+  type Auth,
+} from 'firebase/auth';
 import { initializeFirestore, getFirestore, setLogLevel, type Firestore } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 import { getMessaging, isSupported as isMessagingSupported, type Messaging } from 'firebase/messaging';
@@ -39,14 +46,41 @@ if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
     storage = getStorage(app);
 
     if (typeof window !== 'undefined') {
+      // Catch browser-level IndexedDB eviction/invalidation (WebKit/Safari).
+      // WebKit aborts active IndexedDB transactions with "UnknownError: Database deleted by request of the user"
+      // when backgrounding tabs, clearing site data, or under memory pressure.
+      window.addEventListener('unhandledrejection', (event) => {
+        const reason = event.reason;
+        const msg = (
+          typeof reason === 'string'
+            ? reason
+            : (reason as Error)?.message || (reason as { name?: string })?.name || ''
+        ).toLowerCase();
+
+        if (
+          msg.includes('database deleted by request of the user') ||
+          msg.includes('the user denied permission to access the database')
+        ) {
+          event.preventDefault();
+          console.warn('[STORAGE] IndexedDB storage evicted or closed by browser (gracefully handled):', msg);
+        }
+      });
+
       // Suppress transient WebChannel internal stream drop notices in browser console
       try {
         setLogLevel('error');
       } catch {}
 
       if (auth) {
-        setPersistence(auth, browserLocalPersistence).catch((err) => {
-          console.warn('[FIREBASE] setPersistence warning:', err);
+        setPersistence(auth, browserLocalPersistence).catch(async (err) => {
+          console.warn('[FIREBASE] browserLocalPersistence unavailable, falling back to session persistence:', err);
+          try {
+            await setPersistence(auth, browserSessionPersistence);
+          } catch {
+            try {
+              await setPersistence(auth, inMemoryPersistence);
+            } catch {}
+          }
         });
       }
       isAnalyticsSupported().then((supported) => {
