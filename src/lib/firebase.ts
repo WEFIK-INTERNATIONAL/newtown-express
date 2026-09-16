@@ -72,13 +72,14 @@ if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
       } catch {}
 
       if (auth) {
-        setPersistence(auth, browserLocalPersistence).catch(async (err) => {
+        const currentAuth = auth;
+        setPersistence(currentAuth, browserLocalPersistence).catch(async (err) => {
           console.warn('[FIREBASE] browserLocalPersistence unavailable, falling back to session persistence:', err);
           try {
-            await setPersistence(auth, browserSessionPersistence);
+            await setPersistence(currentAuth, browserSessionPersistence);
           } catch {
             try {
-              await setPersistence(auth, inMemoryPersistence);
+              await setPersistence(currentAuth, inMemoryPersistence);
             } catch {}
           }
         });
