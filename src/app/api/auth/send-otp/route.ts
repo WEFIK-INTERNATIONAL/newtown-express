@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { getAdminDb, isAllowedEmail, isAdminBypassEmail } from '@/lib/firebaseAdmin';
+import { getAdminDb, isAllowedEmail, isAdminBypassEmail, isFirebaseAdminConfigured } from '@/lib/firebaseAdmin';
 import { sendOtpEmail } from '@/lib/brevo';
 import { Timestamp } from 'firebase-admin/firestore';
 import { redis } from '@/lib/redis';
@@ -142,18 +142,20 @@ export async function POST(req: NextRequest) {
     }
 
     // Dual-write to Firestore for audit / legacy fallback without blocking
-    try {
-      const adminDb = getAdminDb();
-      const docRef = adminDb.collection('otpRequests').doc(email);
-      await docRef.set({
-        email,
-        codeHash,
-        expiresAt: Timestamp.fromDate(new Date(now + (isBypass ? 24 * 60 * 60 * 1000 : 5 * 60 * 1000))),
-        attempts: 0,
-        lastSentAt: Timestamp.now(),
-      }, { merge: true });
-    } catch (fsErr) {
-      console.warn('[SEND-OTP] Firestore sync warning:', fsErr);
+    if (isFirebaseAdminConfigured()) {
+      try {
+        const adminDb = getAdminDb();
+        const docRef = adminDb.collection('otpRequests').doc(email);
+        await docRef.set({
+          email,
+          codeHash,
+          expiresAt: Timestamp.fromDate(new Date(now + (isBypass ? 24 * 60 * 60 * 1000 : 5 * 60 * 1000))),
+          attempts: 0,
+          lastSentAt: Timestamp.now(),
+        }, { merge: true });
+      } catch (fsErr) {
+        console.warn('[SEND-OTP] Firestore sync warning:', fsErr);
+      }
     }
 
     return NextResponse.json({

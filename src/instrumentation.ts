@@ -4,6 +4,9 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     await import('../sentry.server.config');
 
+    const { default: EventEmitter } = await import('events');
+    EventEmitter.defaultMaxListeners = 30;
+
     const { getAdminEmails, getKitchenManagerEmails } = await import('@/lib/firebaseAdmin');
 
     const missingEnvVars: string[] = [];

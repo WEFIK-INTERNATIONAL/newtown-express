@@ -21,7 +21,7 @@ function isAllowedOrigin(origin: string | null): boolean {
   return false;
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const origin = req.headers.get('origin');
   const isApiRoute = req.nextUrl.pathname.startsWith('/api/');
 
