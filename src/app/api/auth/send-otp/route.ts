@@ -4,11 +4,13 @@ import { getAdminDb, isAllowedEmail, isAdminBypassEmail } from '@/lib/firebaseAd
 import { sendOtpEmail } from '@/lib/brevo';
 import { Timestamp } from 'firebase-admin/firestore';
 import { redis } from '@/lib/redis';
+import { verifyTurnstileToken, recordAndCheckIpAnomaly } from '@/lib/turnstile';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const rawEmail = body.email;
+    const turnstileToken = body.turnstileToken;
 
     if (!rawEmail || typeof rawEmail !== 'string') {
       return NextResponse.json(
@@ -32,6 +34,29 @@ export async function POST(req: NextRequest) {
     const isAdminBypass = isAdminBypassEmail(email);
     const isKitchenBypass = email === 'kitchen@ibarts.in';
     const isBypass = isAdminBypass || isKitchenBypass;
+
+    const forwardedFor = req.headers.get('x-forwarded-for');
+    const remoteIp = forwardedFor ? forwardedFor.split(',')[0].trim() : req.headers.get('x-real-ip') || '127.0.0.1';
+
+    // Verify Turnstile CAPTCHA & Multi-Email IP Spray Anomaly for non-bypass accounts
+    if (!isBypass) {
+      const turnstileRes = await verifyTurnstileToken(turnstileToken, remoteIp);
+      if (!turnstileRes.success) {
+        return NextResponse.json(
+          { error: turnstileRes.error || 'Security verification failed. Please complete the challenge.' },
+          { status: 400 }
+        );
+      }
+
+      const anomaly = await recordAndCheckIpAnomaly(remoteIp, email);
+      if (anomaly.blocked) {
+        return NextResponse.json(
+          { error: 'Suspicious request rate detected from your network. Please wait a few minutes before trying again.' },
+          { status: 429 }
+        );
+      }
+    }
+
     const cooldownKey = `otp:cooldown:${email}`;
     const dailyKey = `otp:daily:${email}`;
 

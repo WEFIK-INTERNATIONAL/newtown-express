@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/input-otp';
 
 import { useIsMounted } from '@/lib/useIsMounted';
+import { TurnstileWidget } from '@/components/TurnstileWidget';
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -28,6 +29,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [email, setEmail] = useState('');
   const [otpValue, setOtpValue] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
     setIsSubmitting(true);
     try {
-      await sendOtp(cleanEmail);
+      await sendOtp(cleanEmail, turnstileToken);
       setSuccessMessage(`A 6-digit login code has been sent to ${cleanEmail}`);
       setStep('otp');
       setCooldownSeconds(60);
@@ -190,6 +192,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 <span>{errorMessage}</span>
               </div>
             )}
+
+            <TurnstileWidget
+              onVerify={(token) => setTurnstileToken(token)}
+              onExpire={() => setTurnstileToken('')}
+            />
 
             <button
               type="submit"

@@ -23,6 +23,8 @@ import { startLoudAlertLoop, stopLoudAlertLoop, playChimeTone } from '@/lib/soun
 import { toValidMillis } from '@/lib/utils';
 import { setCachedData, getCachedData, CACHE_KEYS } from '@/lib/cache';
 import { notifyOrderStatusChange } from '@/lib/orderNotifications';
+import { logOrderBreadcrumb } from '@/lib/telemetry';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { useAuth } from './AuthContext';
 
 function parseOrderDoc(id: string, raw: Record<string, unknown>): Order {
@@ -76,6 +78,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [activeAlertOrder, setActiveAlertOrder] = useState<Order | null>(null);
   const knownOrderIdsRef = useRef<Set<string>>(new Set());
   const prevStatusMapRef = useRef<Map<string, OrderStatus>>(new Map());
+  const updatingOrderIdsRef = useRef<Set<string>>(new Set());
   const isInitialLoadRef = useRef(true);
 
   // Load orders strictly from Firestore
@@ -348,7 +351,10 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const res = await fetch('/api/orders/create', {
+    const res = await fetchWithTimeout('/api/orders/create', {
+      timeoutMs: 16000,
+      slowWarningMs: 4000,
+      slowWarningMessage: 'Submitting order over office connection, still trying...',
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -384,6 +390,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     }
 
     playChimeTone();
+    if (data?.orderId) {
+      logOrderBreadcrumb(data.orderId, 'order_created', {
+        itemCount: items.length,
+        seatCode: user.seatCode,
+      });
+    }
     return data?.orderId || '';
   };
 
@@ -436,29 +448,51 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Authentication required to update order status');
     }
 
-    const targetOrder = orders.find((o) => o.id === orderId);
-    const token = await getIdToken(true);
-    const res = await fetch('/api/orders/update-status', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        orderId,
-        status,
-        rejectionReason,
-      }),
-    });
+    if (updatingOrderIdsRef.current.has(orderId)) {
+      console.warn(`[ORDER-CONTEXT] Status update already in-flight for order #${orderId.slice(-4)}, ignoring duplicate click.`);
+      return;
+    }
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 409 && data.code === 'ALREADY_HANDLED') {
-        const err = new Error(data.error || 'This order was already accepted by another staff member.');
-        (err as unknown as { code: string }).code = 'ALREADY_HANDLED';
-        throw err;
+    updatingOrderIdsRef.current.add(orderId);
+
+    let data: Record<string, unknown> = {};
+    const targetOrder = orders.find((o) => o.id === orderId);
+
+    try {
+      logOrderBreadcrumb(orderId, `transition to ${status}`, {
+        fromStatus: targetOrder?.status,
+        toStatus: status,
+        hasRejectionReason: Boolean(rejectionReason),
+      });
+      const token = await getIdToken(true);
+      const res = await fetchWithTimeout('/api/orders/update-status', {
+        timeoutMs: 14000,
+        slowWarningMs: 3500,
+        slowWarningMessage: 'Updating order queue, still trying...',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderId,
+          status,
+          rejectionReason,
+        }),
+      });
+
+      data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errorMsg = (typeof data?.error === 'string' ? data.error : '') || 'Failed to update order status';
+        if (res.status === 409 && data?.code === 'ALREADY_HANDLED') {
+          const err = new Error(errorMsg || 'This order was already accepted by another staff member.');
+          (err as unknown as { code: string }).code = 'ALREADY_HANDLED';
+          throw err;
+        }
+        throw new Error(errorMsg);
       }
-      throw new Error(data.error || 'Failed to update order status');
+    } finally {
+      updatingOrderIdsRef.current.delete(orderId);
     }
 
     // Client fallback & optimistic sync when dev fallback is returned

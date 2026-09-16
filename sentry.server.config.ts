@@ -7,13 +7,28 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
   dsn: "https://59f6d418d2397abf68acb9cd5325d262@o4512090505019392.ingest.us.sentry.io/4512090507313152",
 
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  tracesSampleRate: process.env.NODE_ENV === "production" ? 0.2 : 1.0,
 
-  dataCollection: {
-    // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:
-    // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
-    // userInfo: false,
-    // httpBodies: [],
+  beforeSend(event) {
+    if (event.user && event.user.email) {
+      const parts = event.user.email.split("@");
+      const name = parts[0] || "";
+      const domain = parts[1] || "domain.com";
+      event.user.email = `${name.charAt(0)}***@${domain}`;
+    }
+
+    if (event.request && event.request.data) {
+      try {
+        const data = typeof event.request.data === "string" ? JSON.parse(event.request.data) : event.request.data;
+        if (data.proofImage) data.proofImage = "[REDACTED_IMAGE_DATA]";
+        if (data.screenshotBase64) data.screenshotBase64 = "[REDACTED_IMAGE_DATA]";
+        if (data.otp) data.otp = "[REDACTED_OTP]";
+        event.request.data = data;
+      } catch {
+        // preserve non-json
+      }
+    }
+
+    return event;
   },
 });

@@ -93,6 +93,18 @@ export default function Page() {
           <span>Throw Sample Error</span>
         </button>
 
+        <button
+          type="button"
+          onClick={() => {
+            // @ts-expect-error deliberately test unhandled function error per Sentry skills guide
+            myUndefinedFunction();
+          }}
+          disabled={!isConnected}
+          style={{ backgroundColor: '#FF3B30', color: '#ffffff' }}
+        >
+          <span>Trigger myUndefinedFunction()</span>
+        </button>
+
         {hasSentError ? (
           <p className="success">Error sent to Sentry.</p>
         ) : !isConnected ? (

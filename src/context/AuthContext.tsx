@@ -14,6 +14,7 @@ import {
   removeCachedData,
   CACHE_KEYS,
 } from '@/lib/cache';
+import { setTelemetryUser } from '@/lib/telemetry';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -24,7 +25,7 @@ interface AuthContextType {
   canOrderForSelf: boolean;
   sessionAlertMessage: string | null;
   clearSessionAlert: () => void;
-  sendOtp: (email: string) => Promise<{ success: boolean; message?: string }>;
+  sendOtp: (email: string, turnstileToken?: string) => Promise<{ success: boolean; message?: string }>;
   verifyOtp: (email: string, code: string) => Promise<{ success: boolean; role: UserRole; canOrderForSelf?: boolean; customToken?: string }>;
   signOut: (reason?: string) => Promise<void>;
   updateSeatCode: (seatCode: string) => Promise<void>;
@@ -67,6 +68,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return Boolean(auth);
   });
   const [sessionAlertMessage, setSessionAlertMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTelemetryUser(user);
+  }, [user]);
 
   // 4-second grace period ref after fresh verification to prevent snapshot race condition
   const justLoggedInRef = useRef<number>(0);
@@ -342,13 +347,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [scheduleExpiryTimer, signOut]);
 
   // Request 6-digit OTP code via server API
-  const sendOtp = async (email: string) => {
+  const sendOtp = async (email: string, turnstileToken?: string) => {
     let res: Response;
     try {
       res = await fetch('/api/auth/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
     } catch (netErr: unknown) {
       throw new Error((netErr as Error)?.message || 'Network error while connecting to server.');

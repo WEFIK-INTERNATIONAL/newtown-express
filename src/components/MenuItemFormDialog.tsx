@@ -371,6 +371,7 @@ function MenuItemFormModalContent({
               <input
                 type="text"
                 disabled={isSubmitting}
+                maxLength={80}
                 placeholder="e.g. Classic Cheese Maggi, Paneer Tikka Sandwich"
                 {...register('name')}
                 className={`w-full min-h-[46px] px-3.5 py-2.5 bg-white border-2 rounded-2xl text-xs sm:text-sm font-bold text-[#111111] placeholder:text-stone-400 focus:outline-none shadow-[0_2px_0_#111111] ${

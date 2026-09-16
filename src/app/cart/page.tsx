@@ -61,6 +61,7 @@ export default function CartPage() {
   const [hasTappedPay, setHasTappedPay] = useState(false);
   const [showReturnPrompt, setShowReturnPrompt] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [idempotencyKey] = useState<string>(() => generateId('idem'));
@@ -242,6 +243,7 @@ export default function CartPage() {
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -269,6 +271,8 @@ export default function CartPage() {
     } catch (err: unknown) {
       console.error('Order placement failed:', err);
       setErrorMessage((err as Error).message || 'Failed to place order. Please try again.');
+    } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };

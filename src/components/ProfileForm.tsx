@@ -336,6 +336,7 @@ export function ProfileForm({ mode, onComplete }: ProfileFormProps) {
           <input
             type="text"
             required
+            maxLength={30}
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="e.g. Rahul"
@@ -350,6 +351,7 @@ export function ProfileForm({ mode, onComplete }: ProfileFormProps) {
           <input
             type="text"
             required
+            maxLength={30}
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
             placeholder="e.g. Sharma"

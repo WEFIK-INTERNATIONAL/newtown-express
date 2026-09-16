@@ -21,6 +21,7 @@ import {
   AlertCircle,
   Sparkles,
 } from 'lucide-react';
+import { logSeatBreadcrumb } from '@/lib/telemetry';
 
 // ─── Component Props ──────────────────────────────────────
 
@@ -217,6 +218,7 @@ export function SeatMap({
       setClaimingSeatId(seatId);
       setClaimError(null);
       setClaimSuccess(null);
+      logSeatBreadcrumb(seatId, 'claim');
 
       try {
         await updateSeatCode(seatId);

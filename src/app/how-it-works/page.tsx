@@ -161,6 +161,153 @@ export default function HowItWorksPage() {
             </Link>
           </div>
         </div>
+
+        {/* SECTION 6: BUILT WITH / UNDER THE HOOD TECH STACK */}
+        <div className="tactile-card p-5 sm:p-7 bg-white border-2 border-[#111111] shadow-[0_4px_0_#111111] space-y-4">
+          <div className="flex items-center gap-2.5 text-[#111111]">
+            <div className="w-8 h-8 rounded-xl bg-[#FFD166] border-2 border-[#111111] flex items-center justify-center text-[#111111] shadow-xs shrink-0">
+              <Sparkles className="w-4 h-4 stroke-[2.5]" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#111111]">
+                Under the Hood: Built With
+              </h2>
+              <p className="text-xs font-bold text-stone-500">
+                Core technologies powering the zero-cost, high-resilience architecture.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+            {/* 1. Next.js 14 */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-black text-white flex items-center justify-center text-[10px] font-mono font-bold">N</span>
+                  Next.js 14 (App Router)
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-stone-200/80 text-stone-700">
+                  Framework & SSR
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Hybrid server components and edge API routes deliver lightning-fast initial renders and secure backend executions without extra server infrastructure.
+              </p>
+            </div>
+
+            {/* 2. Firebase Firestore */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-amber-500 text-white flex items-center justify-center text-[10px] font-mono font-bold">🔥</span>
+                  Firebase Firestore & Auth
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200">
+                  Real-time DB & Auth
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Persistent live stream listeners update kitchen queues and seat maps in under a second across every phone with zero polling and zero socket server costs.
+              </p>
+            </div>
+
+            {/* 3. TypeScript */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-[#3178C6] text-white flex items-center justify-center text-[10px] font-mono font-bold">TS</span>
+                  TypeScript
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-200">
+                  End-to-End Safety
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Enforces strict compile-time contracts across order transitions, database models, and defensive input schemas to eliminate runtime production bugs.
+              </p>
+            </div>
+
+            {/* 4. Upstash Redis */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-red-600 text-white flex items-center justify-center text-[10px] font-mono font-bold">⚡</span>
+                  Upstash Redis
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-900 border border-red-200">
+                  Rate Limits & Locks
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Serverless HTTP Redis executes sub-millisecond atomic distributed locks preventing duplicate writes, alongside sliding-window IP anomaly rate limiting.
+              </p>
+            </div>
+
+            {/* 5. Brevo */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-[10px] font-mono font-bold">✉</span>
+                  Brevo (Sendinblue)
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-200">
+                  Transactional Email
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Dispatches instantaneous 6-digit OTP verification emails via a free tier API with zero card required and high inbox deliverability.
+              </p>
+            </div>
+
+            {/* 6. Sentry */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-violet-700 text-white flex items-center justify-center text-[10px] font-mono font-bold">S</span>
+                  Sentry
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-200">
+                  Observability & Breadcrumbs
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Captures full-stack exceptions, React boundary catches, and state transition breadcrumbs with strict automated PII scrubbing (no raw emails or screenshots).
+              </p>
+            </div>
+
+            {/* 7. Tailwind CSS & Tactile UI */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-cyan-600 text-white flex items-center justify-center text-[10px] font-mono font-bold">🎨</span>
+                  Tailwind CSS & Tactile UI
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-900 border border-cyan-200">
+                  Utility-First Styling
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Custom neo-brutalist tactile design tokens with zero-runtime CSS footprint, bold contrast borders, interactive micro-states, and dark mode support.
+              </p>
+            </div>
+
+            {/* 8. Cloudflare Turnstile */}
+            <div className="p-3.5 rounded-2xl border-2 border-[#111111] bg-stone-50/70 shadow-[0_2px_0_#111111] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-xs text-[#111111] flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-lg bg-orange-600 text-white flex items-center justify-center text-[10px] font-mono font-bold">🛡</span>
+                  Cloudflare Turnstile
+                </span>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 border border-orange-200">
+                  Bot Protection
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-stone-600 leading-snug">
+                Frictionless, privacy-preserving CAPTCHA challenge defending login endpoints against credential spraying and bot automation with zero visual puzzle annoyance.
+              </p>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   );

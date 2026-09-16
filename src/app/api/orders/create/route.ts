@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
-import { INITIAL_MENU_ITEMS } from '@/lib/seedData';
-import { MenuItem, OrderItem, SelectedAddon, OrderStatus, PaymentAuditInfo } from '@/types';
+import { OrderStatus, PaymentAuditInfo } from '@/types';
 import { FieldValue } from 'firebase-admin/firestore';
 import crypto from 'crypto';
 import { redis } from '@/lib/redis';
+import { checkRateLimit } from '@/lib/serverRateLimit';
+import { validateAndCalculateOrder, OrderServiceError } from '@/lib/services/orderService';
+import * as Sentry from '@sentry/nextjs';
 
 class KitchenClosedError extends Error {
   statusCode = 409;
@@ -67,7 +69,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Redis Distributed Lock: exactly 1 order in-flight per user UID (TTL 10s)
+    // Rate Limiting: 20 requests per minute per user account
+    const rateLimit = await checkRateLimit(`order_create:${callerUid}`, 20, 60);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        {
+          error: `Too many order attempts. Please wait ${rateLimit.retryAfterSeconds || 60} seconds before trying again.`,
+          retryAfter: rateLimit.retryAfterSeconds || 60,
+        },
+        { status: 429 }
+      );
+    }
+
+    // Redis Distributed Lock: exactly 1 order in-flight per user UID (TTL 10s)
     try {
       const lockKey = `orderLock:${callerUid}`;
       const acquired = await redis.set(lockKey, '1', { nx: true, ex: 10 });
@@ -95,10 +109,6 @@ export async function POST(req: NextRequest) {
       paymentAudit?: PaymentAuditInfo | Record<string, unknown>;
     };
 
-    if (!Array.isArray(items) || items.length === 0) {
-      return NextResponse.json({ error: 'Order must contain at least one item.' }, { status: 400 });
-    }
-
     // Check for duplicate payment screenshot hash
     let finalPaymentAudit = paymentAudit || null;
     if (finalPaymentAudit?.imageHash && typeof finalPaymentAudit.imageHash === 'string') {
@@ -121,92 +131,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Fetch authoritative menu catalog (seedData + Firestore overrides)
-    const menuMap = new Map<string, MenuItem>();
-    for (const item of INITIAL_MENU_ITEMS) {
-      menuMap.set(item.id, item);
-    }
-    try {
-      const dbMenuSnaps = await adminDb.collection('menuItems').get();
-      dbMenuSnaps.forEach((doc) => {
-        menuMap.set(doc.id, { id: doc.id, ...doc.data() } as MenuItem);
-      });
-    } catch (err) {
-      console.warn('[ORDER-CREATE] Could not read firestore menuItems, using seed data:', err);
-    }
-
-    // Recompute base prices & all addon price/calorie deltas from authoritative catalog
-    const validatedItems: OrderItem[] = [];
-    let calculatedTotalAmount = 0;
-    let calculatedTotalCalories = 0;
-
-    for (const requestedItem of items) {
-      const catalogItem = menuMap.get(requestedItem.itemId);
-      if (!catalogItem) {
-        return NextResponse.json(
-          { error: `Item with ID "${requestedItem.itemId}" does not exist in the menu.` },
-          { status: 400 }
-        );
-      }
-
-      if (catalogItem.isAvailable === false) {
-        return NextResponse.json(
-          { error: `"${catalogItem.name}" is currently sold out and unavailable.` },
-          { status: 400 }
-        );
-      }
-
-      const quantity = Math.max(1, Math.floor(Number(requestedItem.quantity) || 1));
-
-      // Strictly recompute addons from catalog definition (never trust client deltas)
-      const validatedAddons: SelectedAddon[] = [];
-      let addonsPriceDelta = 0;
-      let addonsCalorieDelta = 0;
-
-      if (Array.isArray(requestedItem.selectedAddons) && catalogItem.addonGroups) {
-        for (const reqAddon of requestedItem.selectedAddons) {
-          const group = catalogItem.addonGroups.find((g) => g.groupName === reqAddon.groupName);
-          if (group) {
-            const option = group.options.find((o) => o.name === reqAddon.optionName);
-            if (option) {
-              validatedAddons.push({
-                groupName: group.groupName,
-                optionName: option.name,
-                priceDelta: option.priceDelta,
-                calorieDelta: option.calorieDelta || 0,
-              });
-              addonsPriceDelta += option.priceDelta;
-              addonsCalorieDelta += (option.calorieDelta || 0);
-            }
-          }
-        }
-      }
-
-      const unitPrice = catalogItem.price + addonsPriceDelta;
-      const unitCalories = catalogItem.calories + addonsCalorieDelta;
-      const lineTotal = unitPrice * quantity;
-      const lineCalories = unitCalories * quantity;
-
-      calculatedTotalAmount += lineTotal;
-      calculatedTotalCalories += lineCalories;
-
-      validatedItems.push({
-        itemId: catalogItem.id,
-        name: catalogItem.name,
-        basePrice: catalogItem.price,
-        baseCalories: catalogItem.calories,
-        selectedAddons: validatedAddons,
-        lineTotal,
-        lineCalories,
-        quantity,
-      });
-    }
+    // Delegate calculation and menu validation to orderService
+    const { orderItems, totalAmount, totalCalories } = await validateAndCalculateOrder(items);
 
     // Profile info from already verified user document
     const employeeName = userData?.displayName || decodedToken.name || callerEmail.split('@')[0] || 'Employee';
     const seatCode = userData?.seatCode || 'Desk N/A';
 
-    // Non-sequential, unguessable ID with 64 bits of cryptographic entropy to prevent ID enumeration
+    // Non-sequential, unguessable ID with 64 bits of cryptographic entropy
     const sanitizedClientOrderId = clientOrderId ? clientOrderId.replace(/[^a-zA-Z0-9_-]/g, '') : '';
     const orderId = sanitizedClientOrderId || `order_${Date.now()}_${crypto.randomBytes(8).toString('hex')}`;
     const initialStatus: OrderStatus = paymentProofUrl ? 'PAYMENT_VERIFYING' : 'PLACED';
@@ -249,9 +181,9 @@ export async function POST(req: NextRequest) {
         employeeId: callerUid,
         employeeName,
         seatCode,
-        items: validatedItems,
-        totalAmount: calculatedTotalAmount,
-        totalCalories: calculatedTotalCalories,
+        items: orderItems,
+        totalAmount,
+        totalCalories,
         paymentProofUrl: paymentProofUrl || '',
         status: initialStatus,
         rejectionReason: null,
@@ -276,8 +208,8 @@ export async function POST(req: NextRequest) {
         transaction.set(idempRef, {
           orderId,
           employeeId: callerUid,
-          totalAmount: calculatedTotalAmount,
-          totalCalories: calculatedTotalCalories,
+          totalAmount,
+          totalCalories,
           status: initialStatus,
           createdAt: FieldValue.serverTimestamp(),
         });
@@ -286,8 +218,8 @@ export async function POST(req: NextRequest) {
       return {
         isDuplicate: false,
         orderId,
-        totalAmount: calculatedTotalAmount,
-        totalCalories: calculatedTotalCalories,
+        totalAmount,
+        totalCalories,
         status: initialStatus,
       };
     });
@@ -316,13 +248,15 @@ export async function POST(req: NextRequest) {
       isDuplicate: txResult.isDuplicate,
     });
   } catch (err: unknown) {
-    console.error('[CREATE-ORDER] Error:', err);
-
     // Release idempotency lock on error so caller can correct cart or retry immediately
     if (callerUidForLock && lockAcquired) {
       try {
         await redis.del(`orderLock:${callerUidForLock}`);
       } catch {}
+    }
+
+    if (err instanceof OrderServiceError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
     }
 
     if (err instanceof KitchenClosedError) {
@@ -335,8 +269,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    console.error('[CREATE-ORDER] Unexpected error:', err);
+    Sentry.captureException(err);
+
     return NextResponse.json(
-      { error: (err as Error).message || 'Failed to place order.' },
+      { error: 'Failed to place order. Please try again.' },
       { status: 500 }
     );
   }

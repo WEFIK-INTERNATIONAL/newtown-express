@@ -8,6 +8,8 @@ import { toValidMillis } from '@/lib/utils';
 import { setCachedData, getCachedData, CACHE_KEYS } from '@/lib/cache';
 import { useAuth } from './AuthContext';
 import { toast } from 'sonner';
+import { logKitchenStatusBreadcrumb } from '@/lib/telemetry';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 interface KitchenStatusContextType {
   isOpen: boolean;
@@ -129,12 +131,16 @@ export function KitchenStatusProvider({ children }: { children: React.ReactNode 
       lastToggledAt: Date.now(),
       lastToggledBy: user.email || user.displayName || 'Admin',
     };
+    logKitchenStatusBreadcrumb(nextIsOpen, closedMessage);
     setStatus(optimisticStatus);
     setIsToggling(true);
 
     try {
       const token = await getIdToken(true);
-      const res = await fetch('/api/admin/kitchen-status', {
+      const res = await fetchWithTimeout('/api/admin/kitchen-status', {
+        timeoutMs: 12000,
+        slowWarningMs: 3000,
+        slowWarningMessage: 'Updating kitchen live status, still trying...',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

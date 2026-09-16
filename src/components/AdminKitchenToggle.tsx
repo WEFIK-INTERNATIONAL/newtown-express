@@ -39,6 +39,7 @@ export function AdminKitchenToggle() {
       : '';
 
   const handleToggleClick = () => {
+    if (submitting || loading) return;
     if (isOpen) {
       // Need confirmation to CLOSE
       setCustomMsg(closedMessage || 'Kitchen is closed right now.');
@@ -50,6 +51,7 @@ export function AdminKitchenToggle() {
   };
 
   const handleReopen = async () => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await toggleKitchenStatus(true, '');
@@ -63,6 +65,7 @@ export function AdminKitchenToggle() {
   };
 
   const handleConfirmClose = async () => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await toggleKitchenStatus(false, customMsg.trim());
@@ -77,6 +80,7 @@ export function AdminKitchenToggle() {
   };
 
   const handleSaveMessageOnly = async () => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await toggleKitchenStatus(false, customMsg.trim());

@@ -9,8 +9,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 1000,
+            staleTime: 60 * 1000, // 60s stale time for balanced freshness
+            gcTime: 5 * 60 * 1000, // 5m cache lifetime in memory
             refetchOnWindowFocus: false,
+            retry: 1,
           },
         },
       })

@@ -5,6 +5,7 @@ import { MenuItem } from '@/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { setCachedData, getCachedData, CACHE_KEYS } from '@/lib/cache';
+import { getDefaultFoodImage } from '@/lib/defaultMenuItems';
 
 interface MenuContextType {
   items: MenuItem[];
@@ -53,7 +54,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
               price: typeof data.price === 'number' ? data.price : 0,
               calories: typeof data.calories === 'number' ? data.calories : 0,
               healthTag: data.healthTag || 'balanced',
-              imageUrl: data.imageUrl || '',
+              imageUrl: data.imageUrl || getDefaultFoodImage(data.name || ''),
               category: (data.category as MenuItem['category']) || 'SPECIALS',
               isAvailable: data.isAvailable !== false,
               addonGroups: Array.isArray(data.addonGroups) ? data.addonGroups : [],

@@ -30,7 +30,11 @@ export class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error caught by ErrorBoundary:', error, errorInfo);
     try {
-      Sentry.captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTag('boundary_variant', this.props.variant || 'buyer');
+        scope.setExtra('componentStack', errorInfo.componentStack);
+        Sentry.captureException(error);
+      });
     } catch {
       // ignore Sentry reporting failure in dev/offline
     }
