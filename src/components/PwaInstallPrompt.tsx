@@ -2,100 +2,129 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Smartphone, X, ArrowRight } from 'lucide-react';
-
-const COOLDOWN_KEY = 'ntx_install_nudge_dismissed_at';
-const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+import Image from 'next/image';
+import { usePathname, useRouter } from 'next/navigation';
+import { X, ArrowRight, Download } from 'lucide-react';
+import { usePlatformInstall } from '@/lib/usePlatformInstall';
 
 export function PwaInstallPrompt() {
-  const [showNudge, setShowNudge] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    mounted,
+    isInstalled,
+    isDismissed,
+    canNativePrompt,
+    dismissNudge,
+    triggerNativePrompt,
+  } = usePlatformInstall();
+
+  const [hasDelayedAppeared, setHasDelayedAppeared] = useState(false);
+
+  // Suppress on download page and staff portals
+  const isExcludedRoute =
+    pathname === '/get-app' ||
+    pathname?.startsWith('/admin') ||
+    pathname?.startsWith('/kitchen');
 
   useEffect(() => {
-    // 1. Detect if running inside installed Android TWA
-    const isTwa =
-      typeof document !== 'undefined' &&
-      document.referrer.startsWith('android-app://');
-
-    if (isTwa) {
-      return; // Never show install prompt inside TWA
+    if (!mounted || isInstalled || isDismissed || isExcludedRoute) {
+      return;
     }
 
-    // 2. Detect if running inside installed PWA (iOS standalone or Desktop standalone)
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-
-    if (isStandalone) {
-      return; // Never show install prompt inside installed PWA
-    }
-
-    // 3. Check 3-day dismissal cooldown
-    try {
-      const dismissedAt = localStorage.getItem(COOLDOWN_KEY);
-      if (dismissedAt) {
-        const timePassed = Date.now() - parseInt(dismissedAt, 10);
-        if (timePassed < THREE_DAYS_MS) {
-          return; // Under cooldown period
-        }
-      }
-    } catch {
-      // Ignore localStorage errors (e.g. strict privacy mode)
-    }
-
-    // Delay slightly to not interrupt initial page load
+    // Delay slightly after fresh load so page hydrates and renders cleanly
     const timer = setTimeout(() => {
-      setShowNudge(true);
-    }, 2500);
+      setHasDelayedAppeared(true);
+    }, 1500);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [mounted, isInstalled, isDismissed, isExcludedRoute]);
 
-  const handleDismiss = () => {
-    setShowNudge(false);
-    try {
-      localStorage.setItem(COOLDOWN_KEY, Date.now().toString());
-    } catch {}
-  };
-
-  if (!showNudge) {
+  // If already installed, dismissed this session, on excluded route, or not yet timed:
+  if (!mounted || isInstalled || isDismissed || isExcludedRoute || !hasDelayedAppeared) {
     return null;
   }
 
-  return (
-    <div className="fixed bottom-20 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-40 animate-in slide-in-from-bottom-3 duration-300">
-      <div className="tactile-card p-3.5 sm:p-4 bg-white border-2 border-[#111111] shadow-[0_6px_0_#111111] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[#FF3B30] text-white flex items-center justify-center shrink-0 border border-[#111111] shadow-[0_2px_0_#111111]">
-            <Smartphone className="w-5 h-5 stroke-[2.5]" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-black text-[#111111] truncate">
-              Install Newtown Express
-            </p>
-            <p className="text-[11px] text-stone-600 font-bold leading-tight line-clamp-1 sm:line-clamp-2">
-              Standalone window, faster ordering &amp; instant desk delivery sirens.
-            </p>
-          </div>
-        </div>
+  const handleActionClick = async (e: React.MouseEvent) => {
+    dismissNudge();
+    if (canNativePrompt) {
+      e.preventDefault();
+      const accepted = await triggerNativePrompt();
+      if (!accepted) {
+        router.push('/get-app');
+      }
+    }
+  };
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Link
-            href="/get-app"
-            onClick={() => setShowNudge(false)}
-            className="tactile-btn px-3 py-1.5 text-xs bg-[#FFD166] text-[#111111] font-black flex items-center gap-1 border border-[#111111] hover:bg-[#ffe082]"
-          >
-            <span>Get App</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            className="w-7 h-7 rounded-full border border-stone-300 flex items-center justify-center text-stone-500 hover:bg-stone-100 transition-colors"
-            aria-label="Dismiss install prompt for 3 days"
-            title="Dismiss for 3 days"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+  return (
+    <div
+      role="region"
+      aria-label="App Installation Prompt"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-40 animate-in fade-in slide-in-from-bottom-3 duration-300"
+    >
+      <div className="tactile-card p-4 bg-white border-2 border-[#111111] shadow-[0_6px_0_#111111] rounded-2xl sm:rounded-3xl">
+        <div className="flex items-start gap-3.5">
+          {/* App Brand Icon */}
+          <div className="w-11 h-11 rounded-2xl bg-[#FFF8F2] border-2 border-[#111111] p-1.5 shrink-0 flex items-center justify-center shadow-xs">
+            <Image
+              src="/ibarts-logo.png"
+              alt="Newtown Express Logo"
+              width={32}
+              height={32}
+              className="object-contain"
+            />
+          </div>
+
+          {/* Prompt Header & Supporting Text */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-[#111111] tracking-tight">
+                Install Newtown Express
+              </h3>
+              <button
+                type="button"
+                onClick={dismissNudge}
+                className="w-7 h-7 rounded-full border border-stone-200 flex items-center justify-center text-stone-500 hover:text-[#111111] hover:bg-stone-100 transition-colors shrink-0"
+                aria-label="Dismiss install prompt"
+                title="Not now"
+              >
+                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+              </button>
+            </div>
+
+            <p className="text-xs text-stone-600 font-bold leading-snug mt-1">
+              Faster ordering, desk delivery sirens &amp; standalone pantry window.
+            </p>
+
+            {/* Action Buttons: Dismiss ("Not now") + Primary Action */}
+            <div className="flex items-center justify-end gap-2.5 mt-3 pt-2.5 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={dismissNudge}
+                className="px-3 py-1.5 text-xs font-bold text-stone-500 hover:text-[#111111] transition-colors"
+              >
+                Not now
+              </button>
+
+              <Link
+                href="/get-app"
+                onClick={handleActionClick}
+                className="tactile-btn px-3.5 py-1.5 text-xs font-black bg-[#FFD166] hover:bg-[#ffe082] text-[#111111] flex items-center gap-1.5 border border-[#111111] shadow-xs"
+              >
+                {canNativePrompt ? (
+                  <>
+                    <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Install</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Install App</span>
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </>
+                )}
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </div>

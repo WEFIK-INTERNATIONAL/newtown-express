@@ -55,7 +55,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Already logged in
+
   if (user) {
     return <>{children}</>;
   }
@@ -197,6 +197,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               onVerify={(token) => setTurnstileToken(token)}
               onExpire={() => setTurnstileToken('')}
             />
+
+           
 
             <button
               type="submit"

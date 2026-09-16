@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useOrders } from '@/context/OrderContext';
+import { usePlatformInstall } from '@/lib/usePlatformInstall';
 import { AuthGate } from '@/components/AuthGate';
 import { ProfileForm } from '@/components/ProfileForm';
 import { AccountInfoCard } from '@/components/AccountInfoCard';
@@ -27,6 +29,9 @@ import {
   Receipt,
   CheckCircle2,
   Lock,
+  Smartphone,
+  Download,
+  ArrowRight,
 } from 'lucide-react';
 import {
   Dialog,
@@ -38,10 +43,27 @@ import { BackHeader } from '@/components/BackHeader';
 import { EmptyState } from '@/components/EmptyState';
 
 export default function ProfileSettingsPage() {
+  const router = useRouter();
   const { user, loading } = useAuth();
   const { orders } = useOrders();
+  const {
+    isInstalled,
+    platformState,
+    canNativePrompt,
+    triggerNativePrompt,
+  } = usePlatformInstall();
   const [isEditing, setIsEditing] = useState(false);
   const [todayCalories, setTodayCalories] = useState(0);
+
+  const handleManualInstall = async (e: React.MouseEvent) => {
+    if (canNativePrompt) {
+      e.preventDefault();
+      const accepted = await triggerNativePrompt();
+      if (!accepted) {
+        router.push('/get-app');
+      }
+    }
+  };
 
   // Fetch daily budget from config (default 600)
   const { data: budget = 600 } = useQuery({
@@ -480,7 +502,76 @@ export default function ProfileSettingsPage() {
         {/* SECTION 5: ACCOUNT & ROLE CLAIM DEBUG INFO (Restricted to Admin) */}
         {user?.role === 'admin' && <AccountInfoCard />}
 
-        {/* SECTION 6: HOW IT WORKS / DOCUMENTATION (Minimal low-key plain text link) */}
+        {/* SECTION 6: APP & DEVICE INSTALLATION */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 px-1">
+            <Smartphone className="w-4 h-4 text-[#FF3B30] stroke-[2.5]" />
+            <h2 className="text-xs font-black uppercase tracking-wider text-[#111111]">
+              App &amp; Device
+            </h2>
+          </div>
+
+          {isInstalled ? (
+            <div className="tactile-card p-4 sm:p-5 bg-white border-2 border-[#111111] shadow-[0_4px_0_#111111] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-[#FFF8F2] border-2 border-[#111111] flex items-center justify-center text-[#FF3B30] shrink-0 shadow-xs">
+                  <Smartphone className="w-5 h-5 stroke-[2.5]" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-sm font-black text-[#111111] block">
+                    Install App
+                  </span>
+                  <p className="text-xs text-[#6B6B6B] font-bold truncate mt-0.5">
+                    {platformState === 'twa'
+                      ? 'Running official Android TWA app'
+                      : 'Running standalone PWA on this device'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border-2 border-emerald-400 shadow-xs text-xs font-black">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 stroke-[2.5]" />
+                <span>Already Installed</span>
+              </div>
+            </div>
+          ) : (
+            <Link
+              href="/get-app"
+              onClick={handleManualInstall}
+              className="tactile-card p-4 sm:p-5 bg-white border-2 border-[#111111] shadow-[0_4px_0_#111111] flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5 group cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-[#FFF8F2] border-2 border-[#111111] flex items-center justify-center text-[#FF3B30] shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                  <Smartphone className="w-5 h-5 stroke-[2.5]" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-sm font-black text-[#111111] block">
+                    Install App
+                  </span>
+                  <p className="text-xs text-[#6B6B6B] font-bold truncate mt-0.5">
+                    Standalone window, sirens &amp; 1-tap ordering
+                  </p>
+                </div>
+              </div>
+
+              <div className="tactile-btn px-3.5 py-1.5 text-xs font-black bg-[#FFD166] text-[#111111] flex items-center gap-1.5 border border-[#111111] shadow-xs group-hover:bg-[#ffe082] shrink-0">
+                {canNativePrompt ? (
+                  <>
+                    <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Install</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Install App</span>
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </>
+                )}
+              </div>
+            </Link>
+          )}
+        </div>
+
+        {/* SECTION 7: HOW IT WORKS / DOCUMENTATION (Minimal low-key plain text link) */}
         <div className="pt-8 pb-3 text-center border-t border-stone-200">
           <Link
             href="/how-it-works"
