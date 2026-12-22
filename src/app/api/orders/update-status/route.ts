@@ -28,27 +28,10 @@ export async function POST(req: NextRequest) {
       try {
         const decodedToken = await getAdminAuth().verifyIdToken(idToken);
         callerUid = decodedToken.uid;
-        const tokenRole = decodedToken.role as string;
-        if (tokenRole) {
-          callerRole = tokenRole;
-        } else {
-          const adminDb = getAdminDb();
-          const userDoc = await adminDb.collection('users').doc(callerUid).get();
-          if (userDoc.exists) {
-            callerRole = (userDoc.data()?.role as string) || 'employee';
-          }
-        }
+        // Only the signed token decides the role: people can write to their own users document.
+        callerRole = (decodedToken.role as string) || 'employee';
       } catch {
-        if (idToken.startsWith('mock_') || idToken.startsWith('dev_')) {
-          callerUid = idToken.replace(/^(mock_custom_token_|dev_token_)/, '');
-          callerRole = callerUid.includes('kitchen')
-            ? 'kitchenManager'
-            : callerUid.includes('admin')
-            ? 'admin'
-            : 'employee';
-        } else {
-          return NextResponse.json({ error: 'Unauthorized: Invalid or expired token.' }, { status: 401 });
-        }
+        return NextResponse.json({ error: 'Unauthorized: Invalid or expired token.' }, { status: 401 });
       }
     } else {
       callerUid = idToken.replace(/^(mock_custom_token_|dev_token_)/, '');

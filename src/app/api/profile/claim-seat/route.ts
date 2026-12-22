@@ -36,14 +36,10 @@ export async function POST(req: NextRequest) {
         callerUid = decodedToken.uid;
         callerName = decodedToken.name || '';
       } catch {
-        if (idToken.startsWith('mock_') || idToken.startsWith('dev_')) {
-          callerUid = idToken.replace(/^(mock_custom_token_|dev_token_)/, '');
-        } else {
-          return NextResponse.json(
-            { error: 'UNAUTHORIZED', message: 'Invalid or expired authentication token.' },
-            { status: 401 }
-          );
-        }
+        return NextResponse.json(
+          { error: 'UNAUTHORIZED', message: 'Invalid or expired authentication token.' },
+          { status: 401 }
+        );
       }
     } else {
       callerUid = idToken.replace(/^(mock_custom_token_|dev_token_)/, '');

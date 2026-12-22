@@ -22,12 +22,7 @@ export async function POST(req: NextRequest) {
         callerUid = decodedToken.uid;
         callerRole = (decodedToken.role as string) || 'employee';
       } catch {
-        if (idToken.startsWith('mock_') || idToken.startsWith('dev_')) {
-          callerUid = idToken.replace(/^(mock_custom_token_|dev_token_)/, '');
-          callerRole = callerUid.includes('admin') ? 'admin' : 'employee';
-        } else {
-          return NextResponse.json({ error: 'Unauthorized: Missing or invalid token.' }, { status: 401 });
-        }
+        return NextResponse.json({ error: 'Unauthorized: Missing or invalid token.' }, { status: 401 });
       }
     } else {
       callerUid = idToken.replace(/^(mock_custom_token_|dev_token_)/, '');

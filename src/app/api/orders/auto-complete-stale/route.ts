@@ -25,9 +25,7 @@ export async function POST(req: NextRequest) {
             isAuthorized = true;
           }
         } catch {
-          if (idToken.startsWith('mock_') || idToken.startsWith('dev_')) {
-            isAuthorized = true;
-          }
+          // An invalid token stays unauthorized.
         }
       } else {
         isAuthorized = true;

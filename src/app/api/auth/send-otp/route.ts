@@ -96,11 +96,10 @@ export async function POST(req: NextRequest) {
       : crypto.randomInt(100000, 1000000).toString();
     const codeHash = crypto.createHash('sha256').update(otp).digest('hex');
 
-    console.log('\n======================================================');
-    console.log('🔑 [NEWTOWN EXPRESS LOGIN OTP]');
-    console.log(`   Recipient: ${email}`);
-    console.log(`   OTP Code:  ${otp}`);
-    console.log('======================================================\n');
+    // Login codes must never reach production logs.
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[SEND-OTP] ${email}: ${otp}`);
+    }
 
     // Attempt email dispatch via Brevo ONLY for non-bypass accounts
     if (!isBypass) {

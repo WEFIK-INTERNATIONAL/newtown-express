@@ -21,7 +21,7 @@
 This application is strictly engineered to run on **Firebase Spark (100% Free Tier)** without requiring a credit card or Blaze upgrade:
 
 1. **No Cloud Functions**:
-   - Background actions and notifications are handled via Next.js Server Route Handlers (`src/app/api/notify-admin`, `src/app/api/auth/*`).
+   - Background actions and notifications are handled via Next.js Server Route Handlers (`src/app/api/auth/*`).
 2. **No Firebase Storage Bucket**:
    - Payment proofs are resized and compressed on the client side using an HTML5 Canvas to a lightweight JPEG base64 string (~50KB) and stored directly inside the Firestore `orders` document.
 3. **Firestore Security & Open Pilot Mode**:
