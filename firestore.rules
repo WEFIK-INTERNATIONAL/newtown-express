@@ -37,7 +37,9 @@ service cloud.firestore {
     // Client can update only their own profile & session fields (no role/email tampering).
     match /users/{uid} {
       allow read: if isAuthorizedUser();
-      allow create: if isAuthenticated() && request.auth.uid == uid;
+      // The role comes from the signed token; a person may not write a different one into their profile.
+      allow create: if isAuthenticated() && request.auth.uid == uid
+        && request.resource.data.get('role', 'employee') == request.auth.token.get('role', 'employee');
       allow update: if isAuthenticated() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['firstName', 'lastName', 'displayName', 'department', 'photoURL', 'profileComplete', 'seatCode', 'totalCaloriesConsumed', 'activeSessionId', 'updatedAt']);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { getAdminDb, isAllowedEmail, isAdminBypassEmail, isFirebaseAdminConfigured } from '@/lib/firebaseAdmin';
+import { getAdminDb, isAllowedEmail, fixedLoginCode, isFirebaseAdminConfigured } from '@/lib/firebaseAdmin';
 import { sendOtpEmail } from '@/lib/brevo';
 import { Timestamp } from 'firebase-admin/firestore';
 import { redis } from '@/lib/redis';
@@ -31,9 +31,8 @@ export async function POST(req: NextRequest) {
     }
 
     const now = Date.now();
-    const isAdminBypass = isAdminBypassEmail(email);
-    const isKitchenBypass = email === 'kitchen@ibarts.in';
-    const isBypass = isAdminBypass || isKitchenBypass;
+    const fixedCode = fixedLoginCode(email);
+    const isBypass = Boolean(fixedCode);
 
     const forwardedFor = req.headers.get('x-forwarded-for');
     const remoteIp = forwardedFor ? forwardedFor.split(',')[0].trim() : req.headers.get('x-real-ip') || '127.0.0.1';
@@ -88,12 +87,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Generate 6-digit OTP code (815987 for master admin, 092026 for kitchen manager)
-    const otp = isAdminBypass
-      ? '815987'
-      : isKitchenBypass
-      ? '092026'
-      : crypto.randomInt(100000, 1000000).toString();
+    const otp = fixedCode ?? crypto.randomInt(100000, 1000000).toString();
     const codeHash = crypto.createHash('sha256').update(otp).digest('hex');
 
     // Login codes must never reach production logs.
@@ -127,7 +121,7 @@ export async function POST(req: NextRequest) {
 
     try {
       await redis.set(codeKey, codeHash, { ex: otpTtl });
-      await redis.del(attemptsKey); // Clear any old lockout
+      if (!isBypass) await redis.del(attemptsKey); // A new code clears the lockout; a fixed code must not
 
       if (!isBypass) {
         await redis.set(cooldownKey, '1', { ex: 60 });
@@ -159,12 +153,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: isAdminBypass
-        ? 'Admin bypass active. Enter 815987 to sign in.'
-        : isKitchenBypass
-        ? 'Kitchen manager bypass active. Enter 092026 to sign in.'
-        : `A 6-digit login code has been sent to ${email}`,
-      isBypass,
+      message: isBypass ? 'Enter your login code to sign in.' : `A 6-digit login code has been sent to ${email}`,
     });
   } catch (err: unknown) {
     console.error('[SEND-OTP] Unexpected error:', err);

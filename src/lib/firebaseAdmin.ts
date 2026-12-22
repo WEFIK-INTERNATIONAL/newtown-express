@@ -109,6 +109,20 @@ export function isKitchenBypassEmail(email: string): boolean {
   return normalized === 'kitchen@ibarts.in' || normalized === 'kitchen-manager@ibarts.in';
 }
 
+/**
+ * An optional fixed 6-digit login code for the master admin and the shared kitchen account, kept in the
+ * server settings (ADMIN_LOGIN_CODE, KITCHEN_LOGIN_CODE). Without one, those accounts get a code by email
+ * like everyone else. Never write a code in the source: this repository is public.
+ */
+export function fixedLoginCode(email: string): string | null {
+  const code = isMasterAdminEmail(email)
+    ? process.env.ADMIN_LOGIN_CODE
+    : email === 'kitchen@ibarts.in'
+    ? process.env.KITCHEN_LOGIN_CODE
+    : undefined;
+  return code && /^\d{6}$/.test(code.trim()) ? code.trim() : null;
+}
+
 // Log startup warning if critical auth env vars are missing or if lists overlap
 if (typeof process !== 'undefined') {
   const missingEnvVars: string[] = [];

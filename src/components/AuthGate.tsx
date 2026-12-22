@@ -157,7 +157,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             {step === 'email'
               ? 'Enter your company email to receive your 6-digit one-time login code.'
               : (email.toLowerCase().trim() === 'admin@geniussonu.me' || email.toLowerCase().trim() === 'admin@genioussonu.me')
-              ? 'Type 815987 to open the admin or kitchen page automatically.'
+              ? 'Enter your 6-digit login code.'
               : `We sent a 6-digit code to ${email}`}
           </p>
         </div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { getAdminApp, getAdminAuth, getAdminDb, isAdminEmail, isAdminBypassEmail, isKitchenManagerEmail, isMasterAdminEmail, isFirebaseAdminConfigured } from '@/lib/firebaseAdmin';
+import { getAdminApp, getAdminAuth, getAdminDb, isAdminEmail, isAdminBypassEmail, fixedLoginCode, isKitchenManagerEmail, isMasterAdminEmail, isFirebaseAdminConfigured } from '@/lib/firebaseAdmin';
 import { FieldValue, DocumentSnapshot } from 'firebase-admin/firestore';
 import { redis } from '@/lib/redis';
 
@@ -30,12 +30,12 @@ export async function POST(req: NextRequest) {
     const now = Date.now();
     const isAdminBypass = isAdminBypassEmail(email);
     const isKitchenBypass = email === 'kitchen@ibarts.in';
-    const isBypass = isAdminBypass || isKitchenBypass;
+    const fixedCode = fixedLoginCode(email);
     const attemptsKey = `otp:attempts:${email}`;
     const codeKey = `otp:code:${email}`;
 
     // 1. Redis Attempt Lockout Check (Max 5 attempts in 5-minute rolling window)
-    if (!isBypass) {
+    {
       try {
         const attemptsVal = await redis.get<number>(attemptsKey);
         if (attemptsVal !== null && Number(attemptsVal) >= 5) {
@@ -51,27 +51,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (isAdminBypass) {
-      if (code !== '815987') {
-        return NextResponse.json(
-          { error: 'Incorrect admin code.' },
-          { status: 400 }
-        );
-      }
-      console.log(`[VERIFY-OTP] Master admin bypass authenticated for ${email}`);
-    } else if (isKitchenBypass) {
-      if (code !== '092026') {
-        return NextResponse.json(
-          { error: 'Incorrect kitchen manager code.' },
-          { status: 400 }
-        );
-      }
-      console.log(`[VERIFY-OTP] Kitchen manager bypass authenticated for ${email}`);
-    } else {
+    {
       // 2. Fetch code hash from Redis (fast, 0 Firestore reads) or fallback to Firestore
-      let storedCodeHash: string | null = null;
+      let storedCodeHash: string | null = fixedCode
+        ? crypto.createHash('sha256').update(fixedCode).digest('hex')
+        : null;
       try {
-        storedCodeHash = await redis.get<string>(codeKey);
+        if (!fixedCode) storedCodeHash = await redis.get<string>(codeKey);
       } catch (redisErr) {
         console.warn('[VERIFY-OTP] Redis get code warning:', redisErr);
       }

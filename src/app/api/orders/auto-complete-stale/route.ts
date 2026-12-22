@@ -10,11 +10,11 @@ export async function POST(req: NextRequest) {
     // 1. Authorize: Check x-cron-secret or Bearer token
     const cronSecretHeader = req.headers.get('x-cron-secret');
     const authHeader = req.headers.get('authorization');
-    const expectedSecret = process.env.CRON_SECRET || 'ntx_internal_cron_secret_2026';
+    const expectedSecret = process.env.CRON_SECRET;
 
     let isAuthorized = false;
 
-    if (cronSecretHeader && cronSecretHeader === expectedSecret) {
+    if (expectedSecret && cronSecretHeader === expectedSecret) {
       isAuthorized = true;
     } else if (authHeader && authHeader.startsWith('Bearer ')) {
       const idToken = authHeader.split('Bearer ')[1].trim();
